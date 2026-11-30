@@ -12,10 +12,11 @@ import com.stumpfjvc.usuario.infrastructure.exceptions.ResourceNotFoundException
 import com.stumpfjvc.usuario.infrastructure.repository.EnderecoRepository;
 import com.stumpfjvc.usuario.infrastructure.repository.TelefoneRepository;
 import com.stumpfjvc.usuario.infrastructure.repository.UsuarioRepository;
-import com.stumpfjvc.usuario.infrastructure.security.JwtUtil;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 
 @Service
 @RequiredArgsConstructor
@@ -24,10 +25,10 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final UsuarioConverter usuarioConverter;
     private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil;
     private final EnderecoRepository enderecoRepository;
     private final TelefoneRepository telefoneRepository;
 
+    @Transactional
     public UsuarioDTO salvaUsuario(UsuarioDTO usuarioDTO){
         emailExiste(usuarioDTO.getEmail());
         usuarioDTO.setSenha(passwordEncoder.encode(usuarioDTO.getSenha()));
@@ -45,10 +46,13 @@ public class UsuarioService {
             throw new ConflictException("Email já cadastrado: " + e.getCause());
         }
     }
+
     public boolean verificaEmailExistente(String email){
         return usuarioRepository.existsByEmail(email);
     }
-    public UsuarioDTO buscarUsuarioPorEmail(String email){
+
+    public UsuarioDTO buscarUsuarioPorEmail(String email, String emailLogado){
+        verificaSeEhODono(emailLogado, email);
         try {
 
             return usuarioConverter.paraUsuarioDTO(
@@ -60,15 +64,20 @@ public class UsuarioService {
         }
     }
 
-    public void deletaUsuarioPorEmail(String email){
+    @Transactional
+    public void deletaUsuarioPorEmail(String email, String emailLogado){
+        verificaSeEhODono(emailLogado, email);
+        if (!usuarioRepository.existsByEmail(email)) {
+            throw new ResourceNotFoundException("Email não encontrado: " + email);
+        }
         usuarioRepository.deleteByEmail(email);
     }
 
-    public UsuarioDTO atualizaDadosUsuario(String token, UsuarioDTO dto){
-        String email = jwtUtil.extrairEmailToken(token.substring(7));
+    @Transactional
+    public UsuarioDTO atualizaDadosUsuario(String emailLogado, UsuarioDTO dto){
 
         dto.setSenha(dto.getSenha() != null ? passwordEncoder.encode(dto.getSenha()) : null);
-        Usuario usuarioEntity = usuarioRepository.findByEmail(email).orElseThrow(() ->
+        Usuario usuarioEntity = usuarioRepository.findByEmail(emailLogado).orElseThrow(() ->
                 new ResourceNotFoundException("Email não localizado"));
 
         Usuario usuario =  usuarioConverter.updateUsuario(dto, usuarioEntity);
@@ -77,41 +86,65 @@ public class UsuarioService {
         return usuarioConverter.paraUsuarioDTO(usuarioRepository.save(usuario));
     }
 
-    public EnderecoDTO atualizaEndereco(Long idEndereco, EnderecoDTO enderecoDTO){
-
+    @Transactional
+    public EnderecoDTO atualizaEndereco(Long idEndereco, EnderecoDTO enderecoDTO, String emailLogado){
+        Usuario logado = buscaUsuarioLogado(emailLogado);
         Endereco entity = enderecoRepository.findById(idEndereco).orElseThrow(() ->
                 new ResourceNotFoundException("Id não encontrado" + idEndereco));
-        Endereco endereco = usuarioConverter.updateEndereco(enderecoDTO, entity);
 
+        if (!logado.getId().equals(entity.getUsuario_id())) {
+            throw new AccessDeniedException("Acesso negado: este endereço não pertence a você");
+        }
+
+        Endereco endereco = usuarioConverter.updateEndereco(enderecoDTO, entity);
         return usuarioConverter.paraEnderecoDTO(enderecoRepository.save(endereco));
     }
 
-    public TelefoneDTO atualizaTelefone(Long idTelefone, TelefoneDTO dto){
+    @Transactional
+    public TelefoneDTO atualizaTelefone(Long idTelefone, TelefoneDTO dto, String emailLogado){
+        Usuario logado = buscaUsuarioLogado(emailLogado);
         Telefone entity =  telefoneRepository.findById(idTelefone).orElseThrow(()->
                 new ResourceNotFoundException("Id não encontrado" + idTelefone));
+
+        if (!logado.getId().equals(entity.getUsuario_id())) {
+            throw new AccessDeniedException("Acesso negado: este endereço não pertence a você");
+        }
 
         Telefone telefone = usuarioConverter.updateTelefone(dto, entity);
         return usuarioConverter.paraTelefonesDTO(telefoneRepository.save(telefone));
     }
 
-    public EnderecoDTO cadastraEndereco(String token, EnderecoDTO dto){
-        String email = jwtUtil.extrairEmailToken(token.substring(7));
-        Usuario usuario = usuarioRepository.findByEmail(email).orElseThrow(()->
-                new ResourceNotFoundException("Email não localizado" + email));
+    @Transactional
+    public EnderecoDTO cadastraEndereco(String emailLogado, EnderecoDTO dto){
+
+        Usuario usuario = usuarioRepository.findByEmail(emailLogado).orElseThrow(()->
+                new ResourceNotFoundException("Email não localizado" + emailLogado));
 
         Endereco endereco =  usuarioConverter.paraEnderecoEntity(dto, usuario.getId());
         Endereco enderecoEntity =  enderecoRepository.save(endereco);
         return usuarioConverter.paraEnderecoDTO(enderecoEntity);
     }
 
-    public TelefoneDTO cadastraTelefone(String token, TelefoneDTO dto){
-        String email = jwtUtil.extrairEmailToken(token.substring(7));
-        Usuario usuario = usuarioRepository.findByEmail(email).orElseThrow(()->
-                new ResourceNotFoundException("Email não localizado" + email));
+    @Transactional
+    public TelefoneDTO cadastraTelefone(String emailLogado, TelefoneDTO dto){
+
+        Usuario usuario = usuarioRepository.findByEmail(emailLogado).orElseThrow(()->
+                new ResourceNotFoundException("Email não localizado" + emailLogado));
 
         Telefone telefone =  usuarioConverter.paraTelefoneEntity(dto, usuario.getId());
         Telefone telefoneEntity =  telefoneRepository.save(telefone);
         return usuarioConverter.paraTelefonesDTO(telefoneEntity);
+    }
+
+    private void verificaSeEhODono(String emailLogado, String emailSolicitado){
+        if (!emailLogado.equals(emailSolicitado)) {
+            throw new AccessDeniedException("Acesso negado: você só pode acessar os seus próprios dados");
+        }
+    }
+
+    private Usuario buscaUsuarioLogado(String emailLogado){
+        return usuarioRepository.findByEmail(emailLogado).orElseThrow(() ->
+                new ResourceNotFoundException("Usuário não encontrado: " + emailLogado));
     }
 
 
