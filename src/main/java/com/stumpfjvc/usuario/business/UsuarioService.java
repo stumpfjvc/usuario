@@ -12,7 +12,7 @@ import com.stumpfjvc.usuario.infrastructure.exceptions.ResourceNotFoundException
 import com.stumpfjvc.usuario.infrastructure.repository.EnderecoRepository;
 import com.stumpfjvc.usuario.infrastructure.repository.TelefoneRepository;
 import com.stumpfjvc.usuario.infrastructure.repository.UsuarioRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -80,6 +80,10 @@ public class UsuarioService {
         Usuario usuarioEntity = usuarioRepository.findByEmail(emailLogado).orElseThrow(() ->
                 new ResourceNotFoundException("Email não localizado"));
 
+        if (dto.getEmail() != null && !dto.getEmail().equals(emailLogado)) {
+            emailExiste(dto.getEmail());
+        }
+
         Usuario usuario =  usuarioConverter.updateUsuario(dto, usuarioEntity);
 
 
@@ -107,7 +111,7 @@ public class UsuarioService {
                 new ResourceNotFoundException("Id não encontrado" + idTelefone));
 
         if (!logado.getId().equals(entity.getUsuario_id())) {
-            throw new AccessDeniedException("Acesso negado: este endereço não pertence a você");
+            throw new AccessDeniedException("Acesso negado: este telefone não pertence a você");
         }
 
         Telefone telefone = usuarioConverter.updateTelefone(dto, entity);

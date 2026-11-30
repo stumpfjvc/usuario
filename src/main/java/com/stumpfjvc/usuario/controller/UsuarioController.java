@@ -15,8 +15,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 import jakarta.validation.groups.Default;
-import org.springframework.validation.annotation.Validated;
-import com.stumpfjvc.usuario.business.dto.ValidacaoCadastro;
 
 @RestController
 @RequestMapping("/usuario")
