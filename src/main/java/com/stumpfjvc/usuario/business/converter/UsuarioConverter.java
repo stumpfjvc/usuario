@@ -25,6 +25,7 @@ public class UsuarioConverter {
     }
 
     public List<Endereco> paraListaEndereco(List<EnderecoDTO> enderecoDTOS){
+        if (enderecoDTOS == null) return List.of();
         return enderecoDTOS.stream().map(this::paraEndereco).toList();
     }
 
@@ -40,6 +41,7 @@ public class UsuarioConverter {
     }
 
     public List<Telefone> paraListaTelefone(List<TelefoneDTO> telefoneDTOS){
+        if (telefoneDTOS == null) return List.of();
         return telefoneDTOS.stream().map(this::paraTelefones).toList();
     }
 
@@ -63,6 +65,7 @@ public class UsuarioConverter {
     }
 
     public List<EnderecoDTO> paraListaEnderecoDTO(List<Endereco> endereco){
+        if (endereco == null) return List.of();
         return endereco.stream().map(this::paraEnderecoDTO).toList();
     }
 
@@ -79,6 +82,7 @@ public class UsuarioConverter {
     }
 
     public List<TelefoneDTO> paraListaTelefoneDTO(List<Telefone> telefone){
+        if (telefone == null) return List.of();
         return telefone.stream().map(this::paraTelefonesDTO).toList();
     }
 
@@ -104,6 +108,7 @@ public class UsuarioConverter {
     public Endereco updateEndereco(EnderecoDTO dto, Endereco entity){
         return Endereco.builder()
                 .id(entity.getId())
+                .usuario_id(entity.getUsuario_id())
                 .rua(dto.getRua() != null ? dto.getRua() : entity.getRua())
                 .numero(dto.getNumero() != null ? dto.getNumero() : entity.getNumero())
                 .cidade(dto.getCidade() != null ? dto.getCidade() : entity.getCidade())
@@ -116,6 +121,7 @@ public class UsuarioConverter {
     public Telefone updateTelefone(TelefoneDTO dto, Telefone entity){
         return Telefone.builder()
                 .id(entity.getId())
+                .usuario_id(entity.getUsuario_id())
                 .ddd(dto.getDdd() != null ? dto.getDdd() : entity.getDdd())
                 .numero(dto.getNumero() != null ? dto.getNumero() : entity.getNumero())
                 .build();
